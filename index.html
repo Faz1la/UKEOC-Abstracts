@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conference Abstract Management</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f7f5;
+    --bg3: #f0ede8;
+    --text: #1a1a18;
+    --text2: #6b6a65;
+    --text3: #9e9d99;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --accent: #1a5fb4;
+    --accent-bg: #e8f0fc;
+    --success: #2d6a1f;
+    --success-bg: #eaf3de;
+    --warn: #7a4800;
+    --warn-bg: #faeeda;
+    --danger: #8b2020;
+    --danger-bg: #fcebeb;
+    --purple: #3c3289;
+    --purple-bg: #eeedfe;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c;
+      --bg2: #262624;
+      --bg3: #2e2e2b;
+      --text: #e8e6df;
+      --text2: #a09e98;
+      --text3: #6b6a65;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+      --accent: #6a9fd8;
+      --accent-bg: #1a2d45;
+      --success: #7dc860;
+      --success-bg: #1a3012;
+      --warn: #f0b955;
+      --warn-bg: #3a2800;
+      --danger: #e07070;
+      --danger-bg: #3a1515;
+      --purple: #9b96e8;
+      --purple-bg: #201e40;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 220px; flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 1rem;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .main { flex: 1; padding: 2rem; overflow: auto; }
+
+  .logo {
+    font-size: 14px; font-weight: 600; color: var(--text);
+    margin-bottom: 2rem; padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.3;
+  }
+  .logo span { display: block; font-size: 11px; font-weight: 400; color: var(--text3); margin-top: 2px; }
+
+  .nav-group { margin-bottom: 1.5rem; }
+  .nav-label {
+    font-size: 10px; font-weight: 600; color: var(--text3);
+    text-transform: uppercase; letter-spacing: .08em;
+    margin-bottom: .4rem; padding: 0 8px;
+  }
+  .nav-btn {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; text-align: left;
+    padding: 7px 8px; border: none; background: none;
+    border-radius: var(--radius); cursor: pointer;
+    font-size: 13px; color: var(--text2);
+    transition: background .12s, color .12s;
+  }
+  .nav-btn:hover { background: var(--bg3); color: var(--text); }
+  .nav-btn.active { background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+  .nav-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+  .page-title { font-size: 20px; font-weight: 600; margin-bottom: 1.5rem; }
+
+  /* ── Stats ── */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .stat { background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; }
+  .stat-val { font-size: 24px; font-weight: 600; }
+  .stat-lbl { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .card:hover { border-color: var(--border2); box-shadow: var(--shadow); }
+  .card-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .card-title { font-size: 14px; font-weight: 500; line-height: 1.4; }
+  .card-meta { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .card-preview { font-size: 12px; color: var(--text2); margin-top: 6px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ── Badges ── */
+  .badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 99px; white-space: nowrap; flex-shrink: 0; }
+  .b-pending { background: var(--warn-bg); color: var(--warn); }
+  .b-review { background: var(--accent-bg); color: var(--accent); }
+  .b-accepted { background: var(--success-bg); color: var(--success); }
+  .b-rejected { background: var(--danger-bg); color: var(--danger); }
+  .b-revision { background: var(--purple-bg); color: var(--purple); }
+  .b-withdrawn { background: var(--bg3); color: var(--text2); }
+
+  /* ── Forms ── */
+  .form-section {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .form-section-title { font-size: 13px; font-weight: 600; margin-bottom: 1rem; color: var(--text); }
+  .field { margin-top: 12px; }
+  .field:first-child { margin-top: 0; }
+  .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 8px 11px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-family: inherit; font-size: 13px;
+    transition: border-color .12s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(26,95,180,.12);
+  }
+  .field textarea { resize: vertical; min-height: 100px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .wc { font-size: 11px; color: var(--text3); text-align: right; margin-top: 3px; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 16px; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    background: none; color: var(--text); cursor: pointer;
+    transition: background .12s, border-color .12s;
+    font-family: inherit;
+  }
+  .btn:hover { background: var(--bg2); }
+  .btn-primary {
+    background: var(--text); color: var(--bg);
+    border-color: transparent;
+  }
+  .btn-primary:hover { opacity: .87; background: var(--text); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-danger { border-color: var(--danger); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger-bg); }
+
+  /* ── Toolbar ── */
+  .toolbar { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+  .toolbar input, .toolbar select {
+    padding: 6px 10px; font-size: 13px; height: 34px;
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg); color: var(--text); font-family: inherit;
+  }
+  .toolbar input { flex: 1; min-width: 160px; }
+  .toolbar select { min-width: 130px; }
+
+  /* ── Tables ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th {
+    font-size: 11px; font-weight: 600; color: var(--text2);
+    text-align: left; padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .data-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--bg2); }
+
+  /* ── Score bar ── */
+  .score-bar-wrap { height: 4px; background: var(--bg3); border-radius: 2px; }
+  .score-bar { height: 4px; border-radius: 2px; background: #2a8a5a; }
+
+  /* ── Tags ── */
+  .tag { display: inline-block; font-size: 11px; background: var(--bg3); color: var(--text2); padding: 2px 7px; border-radius: 99px; margin: 1px; }
+
+  /* ── Alert ── */
+  .alert { display: none; padding: 10px 14px; border-radius: var(--radius); font-size: 13px; margin-top: .75rem; }
+  .alert-success { background: var(--success-bg); color: var(--success); border: 1px solid rgba(45,106,31,.2); }
+  .alert-info { background: var(--accent-bg); color: var(--accent); border: 1px solid rgba(26,95,180,.2); }
+  .alert.show { display: block; }
+
+  /* ── Panels ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.4); z-index: 1000;
+    align-items: center; justify-content: center;
+    padding: 1rem;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    width: 100%; max-width: 580px; max-height: 90vh;
+    overflow-y: auto; padding: 1.5rem;
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; gap: 10px; }
+  .modal-title { font-size: 16px; font-weight: 600; line-height: 1.4; flex: 1; }
+  .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text2); line-height: 1; padding: 0; }
+  .close-btn:hover { color: var(--text); }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+  .abstract-text {
+    background: var(--bg2); border-radius: var(--radius);
+    padding: 12px; font-size: 13px; line-height: 1.7;
+    margin-bottom: .75rem;
+  }
+
+  /* ── Programme ── */
+  .prog-slot {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px;
+    margin-bottom: 8px;
+  }
+  .slot-time { font-size: 12px; color: var(--text2); white-space: nowrap; width: 64px; flex-shrink: 0; padding-top: 1px; }
+  .slot-title { font-size: 13px; font-weight: 500; }
+  .slot-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* ── Reviewer card ── */
+  .reviewer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .reviewer-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem; }
+  .rv-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+
+  /* ── Email ── */
+  .email-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .email-row:last-child { border: none; }
+
+  /* ── Empty ── */
+  .empty { text-align: center; padding: 3rem 0; color: var(--text2); font-size: 14px; }
+
+  /* ── Mobile ── */
+  @media (max-width: 700px) {
+    .sidebar { display: none; }
+    .main { padding: 1rem; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .toolbar { flex-direction: column; }
+    .toolbar input, .toolbar select { width: 100%; }
+  }
+
+  /* ── Mobile nav toggle ── */
+  .mob-nav-toggle { display: none; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-size: 13px; cursor: pointer; margin-bottom: 1rem; color: var(--text); width: 100%; text-align: left; }
+  @media (max-width: 700px) { .mob-nav-toggle { display: block; } }
+
+  .track-pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; margin: 1px; }
+  .t-ai { background: #eeedfe; color: #3c3289; }
+  .t-bio { background: #eaf3de; color: #3b6d11; }
+  .t-data { background: #e6f1fb; color: #185fa5; }
+  .t-health { background: #faece7; color: #993c1d; }
+  .t-other { background: #f1efe8; color: #5f5e5a; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <nav class="sidebar" id="sidebar">
+    <div class="logo">
+      Conference Abstracts
+      <span>Abstract management platform</span>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Overview</div>
+      <button class="nav-btn active" data-panel="dashboard">
+        <div class="nav-dot" style="background:#378ADD"></div> Dashboard
+      </button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Submissions</div>
+      <button class="nav-btn" data-panel="submit">
+        <div class="nav-dot" style="background:#2a8a5a"></div> Submit abstract
+      </button>
+      <button class="nav-btn" data-panel="submissions">
+        <div class="nav-dot" style="background:#6b6a65"></div> All submissions
+      </button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Review</div>
+      <button class="nav-btn" data-panel="reviewers">
+        <div class="nav-dot" style="background:#7f77dd"></div> Reviewers
+      </button>
+      <button class="nav-btn" data-panel="review-queue">
+        <div class="nav-dot" style="background:#d85a30"></div> Review queue
+      </button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Decisions</div>
+      <button class="nav-btn" data-panel="decisions">
+        <div class="nav-dot" style="background:#639922"></div> Record decisions
+      </button>
+      <button class="nav-btn" data-panel="programme">
+        <div class="nav-dot" style="background:#185fa5"></div> Programme builder
+      </button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Comms & Reports</div>
+      <button class="nav-btn" data-panel="emails">
+        <div class="nav-dot" style="background:#854f0b"></div> Email centre
+      </button>
+      <button class="nav-btn" data-panel="exports">
+        <div class="nav-dot" style="background:#6b6a65"></div> Exports & reports
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+    <button class="mob-nav-toggle" onclick="document.getElementById('sidebar').style.display = document.getElementById('sidebar').style.display === 'block' ? 'none' : 'block'">☰ Menu</button>
+
+    <!-- Dashboard -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="page-title">Dashboard</div>
+      <div class="stats">
+        <div class="stat"><div class="stat-val" id="d-total">0</div><div class="stat-lbl">Total submissions</div></div>
+        <div class="stat"><div class="stat-val" id="d-pending">0</div><div class="stat-lbl">Awaiting review</div></div>
+        <div class="stat"><div class="stat-val" id="d-reviewed">0</div><div class="stat-lbl">Reviews done</div></div>
+        <div class="stat"><div class="stat-val" id="d-accepted">0</div><div class="stat-lbl">Accepted</div></div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">Recent submissions</div>
+        <div id="recent-list"></div>
+      </div>
+    </div>
+
+    <!-- Submit -->
+    <div class="panel" id="panel-submit">
+      <div class="page-title">Submit abstract</div>
+      <div class="form-section">
+        <div class="form-section-title">Presentation details</div>
+        <div class="field"><label>Title *</label><input id="s-title" type="text" placeholder="Full presentation title"></div>
+        <div class="grid2">
+          <div class="field"><label>Track *</label>
+            <select id="s-track">
+              <option value="">Select track…</option>
+              <option>AI & Machine Learning</option><option>Bioinformatics</option>
+              <option>Climate & Environment</option><option>Data Science</option>
+              <option>Healthcare & Medicine</option><option>Social Sciences</option>
+              <option>Engineering</option><option>Other</option>
+            </select>
+          </div>
+          <div class="field"><label>Presentation type *</label>
+            <select id="s-type">
+              <option>Oral presentation</option><option>Poster</option>
+              <option>Workshop</option><option>Panel</option><option>Symposium</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">Authors</div>
+        <div class="grid2">
+          <div class="field"><label>First author name *</label><input id="s-author" type="text" placeholder="Full name"></div>
+          <div class="field"><label>Email *</label><input id="s-email" type="email" placeholder="email@institution.edu"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>Institution *</label><input id="s-inst" type="text" placeholder="University or organisation"></div>
+          <div class="field"><label>Country</label><input id="s-country" type="text" placeholder="Country"></div>
+        </div>
+        <div class="field"><label>Co-authors (optional)</label><input id="s-co" type="text" placeholder="Name 1 (Institution), Name 2 (Institution)"></div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">Abstract content</div>
+        <div class="field">
+          <label>Abstract text * <span style="font-weight:400;color:var(--text3)">(150–400 words recommended)</span></label>
+          <textarea id="s-abstract" placeholder="Background, methods, results, and conclusions." style="min-height:150px"></textarea>
+          <div class="wc" id="s-wc">0 words</div>
+        </div>
+        <div class="field"><label>Keywords (comma-separated)</label><input id="s-kw" type="text" placeholder="keyword1, keyword2, keyword3"></div>
+        <div class="field"><label>Funding / acknowledgements</label><input id="s-funding" type="text" placeholder="e.g. EPSRC grant EP/…"></div>
+      </div>
+      <button class="btn btn-primary" onclick="doSubmit()">Submit abstract</button>
+      <div class="alert alert-success" id="s-success">Abstract submitted successfully.</div>
+    </div>
+
+    <!-- All submissions -->
+    <div class="panel" id="panel-submissions">
+      <div class="page-title">All submissions</div>
+      <div class="toolbar">
+        <input id="sub-search" type="text" placeholder="Search title, author…" oninput="renderSubs()">
+        <select id="sub-track" onchange="renderSubs()">
+          <option value="">All tracks</option>
+          <option>AI & Machine Learning</option><option>Bioinformatics</option>
+          <option>Climate & Environment</option><option>Data Science</option>
+          <option>Healthcare & Medicine</option><option>Social Sciences</option>
+          <option>Engineering</option><option>Other</option>
+        </select>
+        <select id="sub-status" onchange="renderSubs()">
+          <option value="">All statuses</option>
+          <option>Pending</option><option>Under review</option>
+          <option>Accepted</option><option>Rejected</option>
+          <option>Revision requested</option><option>Withdrawn</option>
+        </select>
+        <select id="sub-type" onchange="renderSubs()">
+          <option value="">All types</option>
+          <option>Oral presentation</option><option>Poster</option>
+          <option>Workshop</option><option>Panel</option><option>Symposium</option>
+        </select>
+      </div>
+      <div id="sub-list"></div>
+    </div>
+
+    <!-- Reviewers -->
+    <div class="panel" id="panel-reviewers">
+      <div class="page-title">Reviewers</div>
+      <div class="toolbar">
+        <button class="btn btn-primary btn-sm" onclick="openModal('modal-add-reviewer')">+ Add reviewer</button>
+      </div>
+      <div class="reviewer-grid" id="reviewer-grid"></div>
+    </div>
+
+    <!-- Review queue -->
+    <div class="panel" id="panel-review-queue">
+      <div class="page-title">Review queue</div>
+      <div class="toolbar">
+        <input id="rq-search" type="text" placeholder="Search…" oninput="renderQueue()">
+        <select id="rq-filter" onchange="renderQueue()">
+          <option value="">All</option><option>Unreviewed</option><option>Reviewed</option>
+        </select>
+      </div>
+      <div id="queue-list"></div>
+    </div>
+
+    <!-- Decisions -->
+    <div class="panel" id="panel-decisions">
+      <div class="page-title">Record decisions</div>
+      <div class="toolbar">
+        <input id="dec-search" type="text" placeholder="Search…" oninput="renderDecisions()">
+        <select id="dec-filter" onchange="renderDecisions()">
+          <option value="">All</option><option>Pending</option><option>Under review</option>
+          <option>Accepted</option><option>Rejected</option>
+        </select>
+        <button class="btn btn-sm" onclick="bulkAction('Accepted')">Accept selected</button>
+        <button class="btn btn-sm btn-danger" onclick="bulkAction('Rejected')">Reject selected</button>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="chk-all" onchange="toggleAll(this)"></th>
+            <th>Title</th><th>Author</th><th>Track</th><th>Score</th><th>Status</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="dec-body"></tbody>
+      </table>
+    </div>
+
+    <!-- Programme -->
+    <div class="panel" id="panel-programme">
+      <div class="page-title">Programme builder</div>
+      <div class="toolbar">
+        <select id="prog-day">
+          <option>Day 1</option><option>Day 2</option><option>Day 3</option>
+        </select>
+        <select id="prog-track-f" onchange="renderProg()">
+          <option value="">All tracks</option>
+          <option>AI & Machine Learning</option><option>Bioinformatics</option>
+          <option>Data Science</option><option>Healthcare & Medicine</option>
+        </select>
+      </div>
+      <div id="prog-list"></div>
+    </div>
+
+    <!-- Emails -->
+    <div class="panel" id="panel-emails">
+      <div class="page-title">Email centre</div>
+      <div class="form-section">
+        <div class="form-section-title">Automated emails</div>
+        <div id="auto-email-list"></div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">Send manual email</div>
+        <div class="grid2">
+          <div class="field"><label>To</label>
+            <select id="em-to">
+              <option>All submitters</option><option>Accepted authors</option>
+              <option>Rejected authors</option><option>All reviewers</option>
+            </select>
+          </div>
+          <div class="field"><label>Template</label>
+            <select id="em-tmpl" onchange="fillTemplate()">
+              <option value="">Custom…</option>
+              <option value="confirm">Submission confirmation</option>
+              <option value="reminder">Deadline reminder</option>
+              <option value="decision">Decision notification</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Subject</label><input id="em-subj" type="text" placeholder="Email subject"></div>
+        <div class="field"><label>Body</label><textarea id="em-body" placeholder="Email body…"></textarea></div>
+        <div style="margin-top:.75rem;display:flex;gap:8px">
+          <button class="btn btn-primary btn-sm" onclick="sendEmail()">Send</button>
+          <button class="btn btn-sm" onclick="previewEmail()">Preview</button>
+        </div>
+        <div class="alert alert-success" id="em-sent">Email queued for delivery.</div>
+      </div>
+    </div>
+
+    <!-- Exports -->
+    <div class="panel" id="panel-exports">
+      <div class="page-title">Exports & reports</div>
+      <div class="grid2">
+        <div class="form-section">
+          <div class="form-section-title">Export submissions</div>
+          <div class="field"><label>Filter by status</label>
+            <select id="exp-status">
+              <option value="">All</option><option>Pending</option>
+              <option>Under review</option><option>Accepted</option><option>Rejected</option>
+            </select>
+          </div>
+          <div class="field"><label>Format</label>
+            <select id="exp-fmt">
+              <option value="csv">CSV spreadsheet</option>
+              <option value="json">JSON</option>
+              <option value="txt">Abstract book (text)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" style="margin-top:1rem" onclick="doExport()">Download export</button>
+        </div>
+        <div class="form-section">
+          <div class="form-section-title">Analytics</div>
+          <div id="analytics-panel"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── Modals ── -->
+
+<!-- Abstract detail -->
+<div class="modal-overlay" id="modal-abstract">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="m-title"></div>
+      <button class="close-btn" onclick="closeModal('modal-abstract')">×</button>
+    </div>
+    <div id="m-meta" style="font-size:12px;color:var(--text2);margin-bottom:.75rem;display:flex;flex-wrap:wrap;gap:6px"></div>
+    <div class="abstract-text" id="m-abstract"></div>
+    <div id="m-kw" style="font-size:12px;color:var(--text2);margin-bottom:1rem"></div>
+    <hr class="divider">
+    <div class="grid2">
+      <div class="field"><label>Status</label>
+        <select id="m-status">
+          <option>Pending</option><option>Under review</option>
+          <option>Accepted</option><option>Rejected</option>
+          <option>Revision requested</option><option>Withdrawn</option>
+        </select>
+      </div>
+      <div class="field"><label>Session slot</label><input id="m-session" type="text" placeholder="e.g. Session A, 09:00"></div>
+    </div>
+    <div class="field"><label>Reviewer notes (internal)</label><textarea id="m-notes" style="min-height:70px" placeholder="Internal notes…"></textarea></div>
+    <div style="margin-top:.75rem;display:flex;gap:8px">
+      <button class="btn btn-primary btn-sm" onclick="saveAbstract()">Save</button>
+      <button class="btn btn-sm" onclick="closeModal('modal-abstract')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Review modal -->
+<div class="modal-overlay" id="modal-review">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="rm-title">Submit review</div>
+      <button class="close-btn" onclick="closeModal('modal-review')">×</button>
+    </div>
+    <div class="abstract-text" id="rm-abstract" style="max-height:130px;overflow-y:auto;font-size:13px"></div>
+    <div style="margin-top:1rem">
+      <div class="field"><label>Originality (1–5): <span id="rv-orig-v">3</span></label>
+        <input type="range" id="rv-orig" min="1" max="5" step="1" value="3" oninput="document.getElementById('rv-orig-v').textContent=this.value">
+      </div>
+      <div class="field"><label>Methodology (1–5): <span id="rv-meth-v">3</span></label>
+        <input type="range" id="rv-meth" min="1" max="5" step="1" value="3" oninput="document.getElementById('rv-meth-v').textContent=this.value">
+      </div>
+      <div class="field"><label>Clarity (1–5): <span id="rv-clar-v">3</span></label>
+        <input type="range" id="rv-clar" min="1" max="5" step="1" value="3" oninput="document.getElementById('rv-clar-v').textContent=this.value">
+      </div>
+      <div class="field"><label>Recommendation</label>
+        <select id="rv-rec"><option>Accept</option><option>Minor revision</option><option>Major revision</option><option>Reject</option></select>
+      </div>
+      <div class="field"><label>Comments to author</label><textarea id="rv-comments" style="min-height:80px" placeholder="Constructive feedback…"></textarea></div>
+      <div class="field"><label>Confidential notes</label><textarea id="rv-private" style="min-height:60px" placeholder="Internal only…"></textarea></div>
+    </div>
+    <div style="margin-top:.75rem;display:flex;gap:8px">
+      <button class="btn btn-primary btn-sm" onclick="saveReview()">Submit review</button>
+      <button class="btn btn-sm" onclick="closeModal('modal-review')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add reviewer -->
+<div class="modal-overlay" id="modal-add-reviewer">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <div class="modal-title">Add reviewer</div>
+      <button class="close-btn" onclick="closeModal('modal-add-reviewer')">×</button>
+    </div>
+    <div class="field"><label>Full name</label><input id="rv-name" type="text" placeholder="Dr Jane Smith"></div>
+    <div class="field"><label>Email</label><input id="rv-email" type="email" placeholder="j.smith@university.edu"></div>
+    <div class="field"><label>Expertise / tracks</label><input id="rv-expertise" type="text" placeholder="AI & Machine Learning, Data Science"></div>
+    <div class="field"><label>Max abstracts to review</label><input id="rv-max" type="number" value="5" min="1"></div>
+    <div style="margin-top:.75rem;display:flex;gap:8px">
+      <button class="btn btn-primary btn-sm" onclick="addReviewer()">Add reviewer</button>
+      <button class="btn btn-sm" onclick="closeModal('modal-add-reviewer')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let abstracts = [], reviewers = [], reviews = [], currentAbsId = null, currentRevCtx = null;
+
+const TRACK_TC = {'AI & Machine Learning':'t-ai','Bioinformatics':'t-bio','Data Science':'t-data','Healthcare & Medicine':'t-health'};
+const STATUS_BC = {'Pending':'b-pending','Under review':'b-review','Accepted':'b-accepted','Rejected':'b-rejected','Revision requested':'b-revision','Withdrawn':'b-withdrawn'};
+const TEMPLATES = {
+  confirm: {s:'Abstract submission confirmed',b:'Dear [AUTHOR],\n\nThank you for submitting your abstract "[TITLE]" to our conference.\n\nYou will be notified of the outcome after the review process is complete.\n\nKind regards,\nThe Programme Committee'},
+  reminder: {s:'Reminder: abstract submission deadline approaching',b:'Dear author,\n\nThis is a friendly reminder that the abstract submission deadline is approaching.\n\nPlease ensure your submission is complete.\n\nKind regards,\nThe Programme Committee'},
+  decision: {s:'Decision on your abstract submission',b:'Dear [AUTHOR],\n\nThank you for submitting to our conference. We are pleased to inform you of the decision regarding your abstract.\n\nKind regards,\nThe Programme Committee'},
+};
+
+function tc(t){return TRACK_TC[t]||'t-other';}
+function bc(s){return STATUS_BC[s]||'b-pending';}
+function initials(n){return n.trim().split(/\s+/).map(w=>w[0]||'').join('').toUpperCase().slice(0,2);}
+function avgScore(id){const rs=reviews.filter(r=>r.absId===id&&r.saved);if(!rs.length)return null;return +(rs.reduce((a,r)=>a+(r.orig+r.meth+r.clar)/3,0)/rs.length).toFixed(1);}
+
+// ── Storage ──
+async function load() {
+  try {
+    const r = await window.storage.get('conf_v2');
+    if (r && r.value) { const d = JSON.parse(r.value); abstracts = d.a||[]; reviewers = d.rv||[]; reviews = d.re||[]; }
+  } catch(e) {}
+  if (!abstracts.length) seed();
+  refresh();
+}
+async function save() {
+  try { await window.storage.set('conf_v2', JSON.stringify({a:abstracts,rv:reviewers,re:reviews})); } catch(e) {}
+}
+
+function seed() {
+  abstracts = [
+    {id:1001,title:'Large language models for clinical decision support in emergency medicine',author:'Dr Sarah Chen',email:'s.chen@imperial.ac.uk',institution:'Imperial College London',country:'UK',coauthors:'Prof James Whitfield',track:'AI & Machine Learning',type:'Oral presentation',abstract:'Background: AI systems show promise in emergency triage. Methods: We evaluated GPT-4 against 1,200 emergency cases across three NHS trusts. Results: 87% concordance with senior clinicians across all triage categories. Conclusions: LLMs offer scalable decision support in under-resourced settings, though human oversight remains essential.',keywords:'LLM, clinical AI, emergency medicine, triage',funding:'NIHR HS&DR',status:'Under review',notes:'Strong methodology — recommend oral slot.',session:'Session A, 09:00',submitted:'12 Apr 2026'},
+    {id:1002,title:'CRISPR-based diagnostics for rapid antimicrobial resistance detection',author:'Dr Amir Hassan',email:'a.hassan@wellcome.org',institution:'Wellcome Sanger Institute',country:'UK',coauthors:'',track:'Bioinformatics',type:'Oral presentation',abstract:'We developed a CRISPR-Cas12 assay detecting 14 resistance genes within 45 minutes from clinical isolates with 99.1% sensitivity across 850 samples from four hospital sites.',keywords:'CRISPR, AMR, diagnostics',funding:'Wellcome Trust',status:'Accepted',notes:'',session:'Session B, 11:00',submitted:'10 Apr 2026'},
+    {id:1003,title:'Federated learning for privacy-preserving genomic analysis across biobanks',author:'Prof Maria Kovacs',email:'m.kovacs@oxford.ac.uk',institution:'University of Oxford',country:'UK',coauthors:'Dr T. Nguyen, Dr L. Patel',track:'Data Science',type:'Oral presentation',abstract:'Federated learning enables collaborative GWAS without sharing raw data. We demonstrate equivalent statistical power to centralised analysis across three European biobanks totalling 240,000 participants.',keywords:'federated learning, GWAS, privacy',funding:'ERC Consolidator Grant',status:'Pending',notes:'',session:'',submitted:'18 Apr 2026'},
+    {id:1004,title:'Microplastic accumulation and immune dysregulation in marine mammals',author:'Dr Rachel Okafor',email:'r.okafor@exeter.ac.uk',institution:'University of Exeter',country:'UK',coauthors:'',track:'Climate & Environment',type:'Poster',abstract:'We quantified microplastic burden in 120 stranded cetaceans and correlated load with inflammatory cytokine profiles, finding significant dose-response relationships at environmentally relevant concentrations.',keywords:'microplastics, marine mammals, immunology',funding:'NERC',status:'Accepted',notes:'Excellent poster candidate',session:'Poster session 1, 14:00',submitted:'8 Apr 2026'},
+    {id:1005,title:'Real-time wildfire prediction using convolutional neural networks and satellite imagery',author:'Dr James Osei',email:'j.osei@reading.ac.uk',institution:'University of Reading',country:'UK',coauthors:'Prof A. Smith',track:'AI & Machine Learning',type:'Oral presentation',abstract:'A CNN model trained on 10 years of MODIS data predicts wildfire spread 6 hours ahead with 91% accuracy, outperforming established meteorological ensemble models across five fire-prone regions.',keywords:'wildfire, CNN, satellite imagery, climate',funding:'Met Office partnership',status:'Pending',notes:'',session:'',submitted:'20 Apr 2026'},
+  ];
+  reviewers = [
+    {id:201,name:'Prof Linda Marsh',email:'l.marsh@ucl.ac.uk',expertise:'AI & Machine Learning, Data Science',max:6,assigned:[1001,1003,1005]},
+    {id:202,name:'Dr Omar Farooq',email:'o.farooq@kcl.ac.uk',expertise:'Bioinformatics, Healthcare & Medicine',max:5,assigned:[1002,1004]},
+  ];
+  reviews = [
+    {id:301,absId:1001,reviewerId:201,orig:4,meth:4,clar:5,rec:'Accept',comments:'Well-structured study with clear clinical relevance.',private:'Recommend oral slot.',saved:true},
+    {id:302,absId:1002,reviewerId:202,orig:5,meth:5,clar:4,rec:'Accept',comments:'Excellent methodology. Very timely topic.',private:'Top-ranked abstract.',saved:true},
+  ];
+  save();
+}
+
+// ── Navigation ──
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+    refresh();
+  });
+});
+
+function refresh() {
+  updateStats(); renderDashboard(); renderSubs(); renderReviewerGrid();
+  renderQueue(); renderDecisions(); renderProg(); renderEmails(); renderAnalytics();
+}
+
+function updateStats() {
+  document.getElementById('d-total').textContent = abstracts.length;
+  document.getElementById('d-pending').textContent = abstracts.filter(a => a.status === 'Pending' || a.status === 'Under review').length;
+  document.getElementById('d-reviewed').textContent = reviews.filter(r => r.saved).length;
+  document.getElementById('d-accepted').textContent = abstracts.filter(a => a.status === 'Accepted').length;
+}
+
+function renderDashboard() {
+  const el = document.getElementById('recent-list');
+  if (!abstracts.length) { el.innerHTML = '<div class="empty">No submissions yet.</div>'; return; }
+  el.innerHTML = abstracts.slice(0, 5).map(a => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
+      <div>
+        <div style="font-size:13px;font-weight:500">${a.title}</div>
+        <div style="font-size:11px;color:var(--text2)">${a.author} · ${a.submitted}</div>
+      </div>
+      <span class="badge ${bc(a.status)}">${a.status}</span>
+    </div>`).join('') + (abstracts.length > 5 ? `<div style="font-size:12px;color:var(--text2);padding-top:8px">${abstracts.length - 5} more submission(s)…</div>` : '');
+}
+
+function renderSubs() {
+  const q = (document.getElementById('sub-search').value || '').toLowerCase();
+  const ft = document.getElementById('sub-track').value;
+  const fs = document.getElementById('sub-status').value;
+  const fty = document.getElementById('sub-type').value;
+  const el = document.getElementById('sub-list');
+  const filtered = abstracts.filter(a => {
+    if (ft && a.track !== ft) return false;
+    if (fs && a.status !== fs) return false;
+    if (fty && a.type !== fty) return false;
+    if (q && !a.title.toLowerCase().includes(q) && !a.author.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if (!filtered.length) { el.innerHTML = '<div class="empty">No submissions match filters.</div>'; return; }
+  el.innerHTML = filtered.map(a => {
+    const avg = avgScore(a.id);
+    return `<div class="card" onclick="openAbstract(${a.id})">
+      <div class="card-row">
+        <div style="flex:1;min-width:0">
+          <div class="card-title">${a.title}</div>
+          <div class="card-meta">${a.author} · ${a.institution} · <span class="tag">${a.track}</span> <span class="tag">${a.type}</span> · ${a.submitted}</div>
+        </div>
+        <span class="badge ${bc(a.status)}">${a.status}</span>
+      </div>
+      ${avg !== null ? `<div style="display:flex;align-items:center;gap:8px;margin-top:7px"><span style="font-size:11px;color:var(--text2)">Score</span><div class="score-bar-wrap" style="flex:1;max-width:100px"><div class="score-bar" style="width:${Math.round(avg/5*100)}%"></div></div><span style="font-size:12px;font-weight:500">${avg}/5</span></div>` : ''}
+      <div class="card-preview">${a.abstract}</div>
+    </div>`;
+  }).join('');
+}
+
+function openAbstract(id) {
+  const a = abstracts.find(x => x.id === id); if (!a) return;
+  currentAbsId = id;
+  document.getElementById('m-title').textContent = a.title;
+  document.getElementById('m-meta').innerHTML = `<span>${a.author}</span><span>·</span><span>${a.email}</span><span>·</span><span>${a.institution}</span>${a.coauthors ? '<span>· Co-authors: '+a.coauthors+'</span>' : ''}<span class="badge ${bc(a.status)}">${a.status}</span>`;
+  document.getElementById('m-abstract').textContent = a.abstract;
+  document.getElementById('m-kw').textContent = a.keywords ? 'Keywords: ' + a.keywords : '';
+  document.getElementById('m-status').value = a.status;
+  document.getElementById('m-session').value = a.session || '';
+  document.getElementById('m-notes').value = a.notes || '';
+  openModal('modal-abstract');
+}
+
+function saveAbstract() {
+  const a = abstracts.find(x => x.id === currentAbsId); if (!a) return;
+  a.status = document.getElementById('m-status').value;
+  a.session = document.getElementById('m-session').value;
+  a.notes = document.getElementById('m-notes').value;
+  save(); closeModal('modal-abstract'); refresh();
+}
+
+function renderReviewerGrid() {
+  const el = document.getElementById('reviewer-grid');
+  if (!reviewers.length) { el.innerHTML = '<div class="empty">No reviewers added yet.</div>'; return; }
+  el.innerHTML = reviewers.map(r => {
+    const done = reviews.filter(rv => rv.reviewerId === r.id && rv.saved).length;
+    const pct = r.assigned.length ? Math.round(done / r.assigned.length * 100) : 0;
+    return `<div class="reviewer-card">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:.75rem">
+        <div class="rv-avatar">${initials(r.name)}</div>
+        <div><div style="font-size:13px;font-weight:500">${r.name}</div><div style="font-size:11px;color:var(--text2)">${r.email}</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:.5rem">Tracks: ${r.expertise}</div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="color:var(--text2)">Progress</span>
+        <span style="font-weight:500">${done}/${r.assigned.length} reviewed</span>
+      </div>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function addReviewer() {
+  const name = document.getElementById('rv-name').value.trim();
+  const email = document.getElementById('rv-email').value.trim();
+  if (!name || !email) { alert('Name and email required'); return; }
+  const r = {id: Date.now(), name, email, expertise: document.getElementById('rv-expertise').value, max: parseInt(document.getElementById('rv-max').value) || 5, assigned: []};
+  reviewers.push(r);
+  const tracks = r.expertise.split(',').map(t => t.trim());
+  abstracts.filter(a => tracks.includes(a.track) && a.status === 'Pending').slice(0, r.max).forEach(a => r.assigned.push(a.id));
+  save(); closeModal('modal-add-reviewer'); renderReviewerGrid();
+  ['rv-name','rv-email','rv-expertise'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('rv-max').value = '5';
+}
+
+function renderQueue() {
+  const q = (document.getElementById('rq-search').value || '').toLowerCase();
+  const f = document.getElementById('rq-filter').value;
+  const el = document.getElementById('queue-list');
+  const items = [];
+  reviewers.forEach(r => r.assigned.forEach(aid => {
+    const a = abstracts.find(x => x.id === aid); if (!a) return;
+    const done = reviews.some(rv => rv.absId === aid && rv.reviewerId === r.id && rv.saved);
+    items.push({a, r, done});
+  }));
+  const filtered = items.filter(({a, done}) => {
+    if (f === 'Unreviewed' && done) return false;
+    if (f === 'Reviewed' && !done) return false;
+    if (q && !a.title.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if (!filtered.length) { el.innerHTML = '<div class="empty">No items in queue.</div>'; return; }
+  el.innerHTML = filtered.map(({a, r, done}) => `
+    <div class="card" style="cursor:default">
+      <div class="card-row">
+        <div style="flex:1;min-width:0">
+          <div class="card-title">${a.title}</div>
+          <div class="card-meta">Assigned to ${r.name} · ${a.track}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
+          <span class="badge ${done ? 'b-accepted' : 'b-pending'}">${done ? 'Reviewed' : 'Unreviewed'}</span>
+          ${!done ? `<button class="btn btn-sm" onclick="openReview(${a.id},${r.id})">Review</button>` : ''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function openReview(absId, rvId) {
+  currentRevCtx = {absId, rvId};
+  const a = abstracts.find(x => x.id === absId);
+  document.getElementById('rm-title').textContent = 'Review: ' + a.title;
+  document.getElementById('rm-abstract').textContent = a.abstract;
+  ['rv-orig','rv-meth','rv-clar'].forEach(id => { document.getElementById(id).value = 3; document.getElementById(id+'-v').textContent = 3; });
+  document.getElementById('rv-comments').value = '';
+  document.getElementById('rv-private').value = '';
+  openModal('modal-review');
+}
+
+function saveReview() {
+  if (!currentRevCtx) return;
+  const {absId, rvId} = currentRevCtx;
+  reviews = reviews.filter(r => !(r.absId === absId && r.reviewerId === rvId));
+  reviews.push({id: Date.now(), absId, reviewerId: rvId, orig: +document.getElementById('rv-orig').value, meth: +document.getElementById('rv-meth').value, clar: +document.getElementById('rv-clar').value, rec: document.getElementById('rv-rec').value, comments: document.getElementById('rv-comments').value, private: document.getElementById('rv-private').value, saved: true});
+  const a = abstracts.find(x => x.id === absId);
+  if (a && a.status === 'Pending') a.status = 'Under review';
+  save(); closeModal('modal-review'); refresh();
+}
+
+function renderDecisions() {
+  const q = (document.getElementById('dec-search').value || '').toLowerCase();
+  const f = document.getElementById('dec-filter').value;
+  const tbody = document.getElementById('dec-body');
+  const filtered = abstracts.filter(a => {
+    if (f && a.status !== f) return false;
+    if (q && !a.title.toLowerCase().includes(q) && !a.author.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  tbody.innerHTML = filtered.map(a => {
+    const avg = avgScore(a.id);
+    return `<tr>
+      <td><input type="checkbox" class="dec-chk" data-id="${a.id}"></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${a.title}">${a.title}</td>
+      <td style="white-space:nowrap;font-size:12px">${a.author}</td>
+      <td><span class="tag">${a.track}</span></td>
+      <td>${avg !== null ? `<div style="display:flex;align-items:center;gap:6px"><div class="score-bar-wrap" style="width:50px"><div class="score-bar" style="width:${Math.round(avg/5*100)}%"></div></div><span style="font-size:11px">${avg}</span></div>` : '–'}</td>
+      <td><span class="badge ${bc(a.status)}">${a.status}</span></td>
+      <td>
+        <select style="font-size:12px;height:28px;padding:0 6px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)" onchange="setStatus(${a.id},this.value);this.value=''">
+          <option value="">Set…</option>
+          <option>Accepted</option><option>Rejected</option><option>Revision requested</option><option>Under review</option>
+        </select>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function setStatus(id, status) {
+  if (!status) return;
+  const a = abstracts.find(x => x.id === id); if (a) { a.status = status; save(); renderDecisions(); updateStats(); }
+}
+function toggleAll(chk) { document.querySelectorAll('.dec-chk').forEach(c => c.checked = chk.checked); }
+function bulkAction(status) {
+  document.querySelectorAll('.dec-chk:checked').forEach(c => {
+    const a = abstracts.find(x => x.id === +c.dataset.id); if (a) a.status = status;
+  });
+  save(); renderDecisions(); updateStats();
+}
+
+function renderProg() {
+  const f = document.getElementById('prog-track-f').value;
+  const accepted = abstracts.filter(a => a.status === 'Accepted' && a.session && (f ? a.track === f : true));
+  const el = document.getElementById('prog-list');
+  if (!accepted.length) { el.innerHTML = '<div class="empty">No accepted abstracts with session slots yet. Assign sessions in the abstract detail panel.</div>'; return; }
+  el.innerHTML = accepted.map(a => `
+    <div class="prog-slot">
+      <div class="slot-time">${(a.session||'').split(',').slice(1).join(',').trim() || 'TBC'}</div>
+      <div>
+        <div class="slot-title">${a.title}</div>
+        <div class="slot-meta">${a.author} · ${a.institution} · <span class="track-pill ${tc(a.track)}">${a.track}</span> <span class="track-pill t-other">${a.type}</span></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderEmails() {
+  const emails = [
+    {label:'Submission confirmation', trigger:'On submission', status:'Active'},
+    {label:'Review reminder', trigger:'3 days before deadline', status:'Active'},
+    {label:'Decision — accepted', trigger:'On status → Accepted', status:'Draft'},
+    {label:'Decision — rejected', trigger:'On status → Rejected', status:'Draft'},
+    {label:'Revision request', trigger:'On status → Revision requested', status:'Draft'},
+  ];
+  document.getElementById('auto-email-list').innerHTML = emails.map(e => `
+    <div class="email-row">
+      <div><div style="font-weight:500">${e.label}</div><div style="font-size:11px;color:var(--text2)">${e.trigger}</div></div>
+      <span class="badge ${e.status === 'Active' ? 'b-accepted' : 'b-pending'}">${e.status}</span>
+    </div>`).join('');
+}
+
+function fillTemplate() {
+  const k = document.getElementById('em-tmpl').value;
+  if (TEMPLATES[k]) { document.getElementById('em-subj').value = TEMPLATES[k].s; document.getElementById('em-body').value = TEMPLATES[k].b; }
+}
+function sendEmail() { const el = document.getElementById('em-sent'); el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3000); }
+function previewEmail() { alert('Subject: ' + document.getElementById('em-subj').value + '\n\n' + document.getElementById('em-body').value); }
+
+function renderAnalytics() {
+  const total = abstracts.length;
+  const accepted = abstracts.filter(a => a.status === 'Accepted').length;
+  const rate = total ? Math.round(accepted / total * 100) : 0;
+  document.getElementById('analytics-panel').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div><div style="font-size:11px;color:var(--text2)">Acceptance rate</div><div style="font-size:24px;font-weight:600">${rate}%</div></div>
+      <div><div style="font-size:11px;color:var(--text2)">Reviews submitted</div><div style="font-size:24px;font-weight:600">${reviews.filter(r=>r.saved).length}</div></div>
+      <div><div style="font-size:11px;color:var(--text2)">Reviewers</div><div style="font-size:24px;font-weight:600">${reviewers.length}</div></div>
+    </div>`;
+}
+
+function doSubmit() {
+  const title = document.getElementById('s-title').value.trim();
+  const author = document.getElementById('s-author').value.trim();
+  const email = document.getElementById('s-email').value.trim();
+  const inst = document.getElementById('s-inst').value.trim();
+  const track = document.getElementById('s-track').value;
+  const abstract = document.getElementById('s-abstract').value.trim();
+  if (!title || !author || !email || !inst || !track || !abstract) { alert('Please fill in all required fields.'); return; }
+  abstracts.unshift({
+    id: Date.now(), title, author, email, institution: inst,
+    country: document.getElementById('s-country').value,
+    coauthors: document.getElementById('s-co').value,
+    track, type: document.getElementById('s-type').value,
+    abstract, keywords: document.getElementById('s-kw').value,
+    funding: document.getElementById('s-funding').value,
+    status: 'Pending', notes: '', session: '',
+    submitted: new Date().toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'})
+  });
+  save();
+  ['s-title','s-author','s-email','s-inst','s-country','s-co','s-abstract','s-kw','s-funding'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('s-track').value = '';
+  document.getElementById('s-wc').textContent = '0 words';
+  const el = document.getElementById('s-success'); el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 4000);
+  refresh();
+}
+
+document.getElementById('s-abstract').addEventListener('input', function() {
+  document.getElementById('s-wc').textContent = this.value.trim().split(/\s+/).filter(Boolean).length + ' words';
+});
+
+function doExport() {
+  const fs = document.getElementById('exp-status').value;
+  const fmt = document.getElementById('exp-fmt').value;
+  const data = fs ? abstracts.filter(a => a.status === fs) : abstracts;
+  if (!data.length) { alert('No submissions to export.'); return; }
+  let content, mime, ext;
+  if (fmt === 'csv') {
+    const cols = ['id','title','author','email','institution','country','coauthors','track','type','abstract','keywords','funding','status','session','notes','submitted'];
+    const e = v => '"' + String(v||'').replace(/"/g,'""') + '"';
+    content = cols.join(',') + '\n' + data.map(a => cols.map(c => e(a[c])).join(',')).join('\n');
+    mime = 'text/csv'; ext = 'csv';
+  } else if (fmt === 'json') {
+    content = JSON.stringify(data, null, 2); mime = 'application/json'; ext = 'json';
+  } else {
+    content = data.map((a,i) => `ABSTRACT ${i+1}\n${'='.repeat(60)}\nTitle: ${a.title}\nAuthor: ${a.author} <${a.email}>\nInstitution: ${a.institution}${a.country ? ', '+a.country : ''}\nCo-authors: ${a.coauthors||'None'}\nTrack: ${a.track} | Type: ${a.type}\nStatus: ${a.status}\nSubmitted: ${a.submitted}\n\n${a.abstract}\n\n${a.keywords ? 'Keywords: '+a.keywords+'\n' : ''}${a.funding ? 'Funding: '+a.funding+'\n' : ''}`).join('\n\n');
+    mime = 'text/plain'; ext = 'txt';
+  }
+  const blob = new Blob([content], {type: mime});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = 'abstracts.' + ext; link.click();
+  URL.revokeObjectURL(url);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+load();
+</script>
+</body>
+</html>
